@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Work App - User Panel</title>
+    <style>
+        :root { --primary-color: #4285F4; --success-color: #34A853; --warning-color: #ff9800; --danger-color: #f44336; --leaderboard-color: #9c27b0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding-bottom: 100px; color: #333; }
+        .container { max-width: 800px; margin: auto; padding: 10px; }
+        .header { background-color: #1a1a1a; padding: 15px 25px; text-align: center; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { margin: 0; color: white; font-size: 24px; }
+        h2 { margin: 0; color: var(--primary-color); padding-bottom: 10px; border-bottom: 2px solid #f0f0f0; }
+        .toast { position: fixed; top: -100px; left: 50%; transform: translateX(-50%); background-color: var(--success-color); color: white; padding: 16px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 2000; transition: top 0.5s ease-in-out; font-size: 16px; }
+        .toast.show { top: 20px; }
+        .balance-display-top { background: linear-gradient(135deg, #e8f5e9, #d8f0da); border-left: 5px solid var(--success-color); padding: 15px; text-align: center; border-radius: 12px; margin: 15px 0; }
+        .balance-display-top h3 { margin: 0; font-size: 18px; color: #2e7d32; font-weight: 500; }
+        .balance-display-top .amount { font-size: 36px; font-weight: 700; color: #1b5e20; margin: 5px 0 0 0; }
+        .bottom-nav { display: flex; justify-content: space-around; align-items: center; background-color: #ffffff; padding: 10px 0; position: fixed; bottom: 0; left: 0; width: 100%; border-top: 1px solid #e0e0e0; box-shadow: 0 -2px 5px rgba(0,0,0,0.05); }
+        .nav-item { display: flex; flex-direction: column; align-items: center; text-decoration: none; color: #757575; font-size: 12px; cursor: pointer; flex-grow: 1; text-align: center; }
+        .nav-item svg { width: 26px; height: 26px; margin-bottom: 4px; fill: #757575; }
+        .nav-item.active { color: var(--primary-color); }
+        .nav-item.active svg { fill: var(--primary-color); }
+        .page { display: none; }
+        .page.active { display: block; }
+        .section { padding: 20px; border: 1px solid #e0e0e0; border-radius: 12px; margin-top: 15px; background-color: #fff; }
+        .task-item { background: #f7f8ff; border-left: 5px solid var(--primary-color); padding: 15px; margin-top: 15px; border-radius: 8px; }
+        .task-item p { margin: 8px 0; font-size: 16px; word-wrap: break-word;}
+        .task-item .task-price { font-size: 18px; color: #2e7d32; font-weight: bold; }
+        .notice-item { background: #fffbe6; border-left: 5px solid #ffc107; padding: 15px; margin-top: 15px; border-radius: 8px; }
+        .notice-item p { margin: 0; }
+        input, textarea { width: calc(100% - 22px); padding: 12px; border: 1px solid #ccc; border-radius: 8px; margin-top: 10px; font-size: 16px; }
+        button { background-color: var(--success-color); color: white; padding: 14px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; margin-top: 20px; width: 100%; font-weight: bold; }
+        button:hover { opacity: 0.9; }
+        .complete-task-btn { background-color: var(--warning-color); }
+        .cancel-button, .close-modal-btn { background-color: var(--danger-color); }
+        label { display: block; margin-top: 15px; font-weight: bold; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); }
+        .modal-content { background-color: #fefefe; margin: 25% auto; padding: 20px; border: 1px solid #888; width: 85%; max-width: 500px; border-radius: 12px; }
+        #modal-task-price { color: #1b5e20; }
+        .history-box { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-top: 20px; }
+        .history-box ul { list-style: none; padding: 0; text-align: left; }
+        .history-box li { background: #fff; padding: 12px; margin-top: 8px; border-radius: 8px; border: 1px solid #e0e0e0; }
+        .auth-container { padding: 20px; text-align: center; }
+        .auth-form { max-width: 400px; margin: 30px auto; padding: 20px; background: #fff; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .auth-form h2 { color: var(--primary-color); }
+        .auth-form a { color: var(--primary-color); cursor: pointer; display: inline-block; margin-top: 15px; }
+        #app-wrapper, #auth-wrapper { display: none; } /* Hide by default */
+        .leaderboard-item { display: flex; justify-content: space-between; align-items: center; }
+        .leaderboard-item .rank { font-weight: bold; color: var(--leaderboard-color); font-size: 18px; min-width: 30px; text-align: center; }
+        .leaderboard-item .name { font-weight: 500; }
+        .leaderboard-item .balance { font-weight: bold; color: var(--success-color); }
+        .profile-menu { position: relative; display: inline-block; }
+        #profile-icon { cursor: pointer; }
+        .profile-dropdown-content { display: none; position: absolute; right: 0; top: 45px; background-color: #ffffff; min-width: 140px; box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.15); z-index: 1001; border-radius: 8px; overflow: hidden; }
+        .profile-dropdown-content #logout-btn { color: var(--danger-color); padding: 12px 16px; text-decoration: none; display: block; width: 100%; margin: 0; border: none; background: none; text-align: left; border-radius: 0; font-weight: 500; }
+        .profile-dropdown-content #logout-btn:hover { background-color: #f1f1f1; opacity: 1; }
+        .profile-dropdown-content.show { display: block; }
+    </style>
+</head>
+<body>
+    <div id="toast" class="toast"></div>
+
+    <!-- AUTHENTICATION WRAPPER -->
+    <div id="auth-wrapper">
+        <div class="header"><h1>Work App</h1></div>
+        <div class="container auth-container">
+            <div id="login-form-container" class="auth-form">
+                <h2>লগইন করুন</h2>
+                <form id="login-form">
+                    <input type="text" id="login-username" placeholder="ইউজারনেম" required>
+                    <input type="password" id="login-password" placeholder="পাসওয়ার্ড" required>
+                    <button type="submit">লগইন</button>
+                </form>
+                <a id="show-register">অ্যাকাউন্ট নেই? রেজিস্ট্রেশন করুন</a>
+            </div>
+            <div id="register-form-container" class="auth-form" style="display: none;">
+                <h2>রেজিস্ট্রেশন করুন</h2>
+                <form id="register-form">
+                    <input type="text" id="register-username" placeholder="ইউজারনেম" required>
+                    <input type="password" id="register-password" placeholder="পাসওয়ার্ড" required>
+                    <button type="submit">রেজিস্টার</button>
+                </form>
+                <a id="show-login">ইতিমধ্যে অ্যাকাউন্ট আছে? লগইন করুন</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP WRAPPER -->
+    <div id="app-wrapper">
+        <div class="header">
+            <h1>Work App</h1>
+            <div class="profile-menu">
+                <svg id="profile-icon" viewBox="0 0 24 24" width="30" height="30" fill="white"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"></path></svg>
+                <div id="profile-dropdown" class="profile-dropdown-content"><button id="logout-btn">লগআউট</button></div>
+            </div>
+        </div>
+        <div class="container">
+            <div class="balance-display-top">
+                <h3>বর্তমান ব্যালেন্স</h3>
+                <p id="balance-amount" class="amount">0.00$</p>
+            </div>
+            <div id="home-page" class="page active"><div class="section"><h2>নোটিশ বোর্ড</h2><div id="notice-board"></div></div></div>
+            <div id="tasks-page" class="page"><div class="section"><h2>নতুন কাজসমূহ</h2><div id="task-list"></div><p id="no-task-message" style="display:none; text-align:center; margin-top:20px;">আপাতত কোনো নতুন কাজ নেই।</p></div></div>
+            <div id="task-history-page" class="page"><div class="section"><h2>সম্পন্ন কাজের ইতিহাস</h2><div class="history-box"><ul id="task-history-list"></ul></div></div></div>
+            <div id="withdraw-page" class="page"><div class="section"><h2>উইথড্র করুন</h2><form id="withdraw-form"><label for="payment-method">Payeer একাউন্ট নম্বর:</label><input type="text" id="payment-method" placeholder="e.g., P123456789" required><label for="amount">টাকার পরিমাণ ($):</label><input type="number" id="amount" placeholder="e.g., 0.07" step="0.01" min="0.07" required><button type="submit">উইথড্র রিকোয়েস্ট</button></form></div></div>
+            <div id="confirmation-page" class="page"><div class="section"><h2>রিকোয়েস্ট নিশ্চিত করুন</h2><div class="confirmation-box"><p>আপনি কি সত্যিই <strong id="confirm-amount"></strong> ডলার <strong id="confirm-number"></strong> Payeer একাউন্টে পাঠাতে চান?</p><button id="confirm-button">হ্যাঁ, নিশ্চিত</button><button id="cancel-button" class="cancel-button">না, বাতিল করুন</button></div></div></div>
+            <div id="withdraw-history-page" class="page"><div class="section"><h2>লেনদেনের ইতিহাস</h2><div class="history-box"><ul id="history-list"></ul></div></div></div>
+            <div id="leaderboard-page" class="page"><div class="section"><h2>লিডারবোর্ড (সেরা ৫)</h2><div class="history-box"><ul id="leaderboard-list"></ul></div></div></div>
+        </div>
+        <div id="submission-modal" class="modal"><div class="modal-content"><h2>কাজ জমা দিন</h2><p>আপনি <strong id="modal-task-price"></strong> মূল্যের কাজটি জমা দিচ্ছেন।</p><form id="task-submission-form"><label>একাউন্ট তৈরি হয়ে গেলে, ইমেইল ও পাসওয়ার্ড এখানে জমা দিন:</label><textarea id="completed-task-text" rows="4" required></textarea><label>স্ক্রিনশট জমা দিন (ঐচ্ছিক):</label><input type="file" id="task-screenshot" accept="image/*"><button type="submit">Submit</button><button type="button" class="close-modal-btn">বন্ধ করুন</button></form></div></div>
+        <div class="bottom-nav">
+             <a id="nav-home" class="nav-item active"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z"></path></svg><span>হোম</span></a>
+             <a id="nav-tasks" class="nav-item"><svg viewBox="0 0 24 24"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"></path></svg><span>কাজ</span></a>
+             <a id="nav-task-history" class="nav-item"><svg viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm-2 14l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"></path></svg><span>কাজের হিস্টোরি</span></a>
+             <a id="nav-leaderboard" class="nav-item"><svg viewBox="0 0 24 24"><path d="M16 11V3H8v8l-2.5-2.5L4 10l8 8 8-8-1.5-1.5L16 11zm-4-8h2v5h-2V3zM8 5h2v3H8V5zm8 0h2v3h-2V5zm0 5.5l-1.5 1.5-1.5-1.5H16V9h-2v1.5zM8 9v1.5h3.5L10 9H8z"></path></svg><span>লিডারবোর্ড</span></a>
+             <a id="nav-withdraw" class="nav-item"><svg viewBox="0 0 24 24"><path d="M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"></path></svg><span>উইথড্র</span></a>
+             <a id="nav-withdraw-history" class="nav-item"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"></path></svg><span>লেনদেন</span></a>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+    // আপনার ওয়েব অ্যাপের Firebase কনফিগারেশন
+    const firebaseConfig = {
+      apiKey: "AIzaSyB0jTY_tYrXLxjmNAmY4cA-88ov4O2nMSw",
+      authDomain: "ttttgmaern.firebaseapp.com",
+      databaseURL: "https://ttttgmaern-default-rtdb.firebaseio.com",
+      projectId: "ttttgmaern",
+      storageBucket: "ttttgmaern.firebasestorage.app",
+      messagingSenderId: "734902460640",
+      appId: "1:734902460640:web:763f3bea9230a174c97085",
+      measurementId: "G-GHKNYGYS7M"
+    };
+    
+    // Firebase চালু করুন
+    const app = firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // --- GLOBAL STATE ---
+        let currentUser = null; // Logged-in username
+        let allAvailableTasks = {};
+        let allSubmissions = {};
+        let allUsers = {};
+
+        // --- UI ELEMENTS ---
+        const toast = document.getElementById('toast');
+        const balanceAmountEl = document.getElementById('balance-amount');
+        const noticeBoard = document.getElementById('notice-board');
+        const taskList = document.getElementById('task-list');
+        const noTaskMessage = document.getElementById('no-task-message');
+        const taskHistoryList = document.getElementById('task-history-list');
+        const withdrawHistoryList = document.getElementById('history-list');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const modal = document.getElementById('submission-modal');
+        const submissionForm = document.getElementById('task-submission-form');
+        const modalTaskPrice = document.getElementById('modal-task-price');
+        const completedTaskText = document.getElementById('completed-task-text');
+        
+        const authWrapper = document.getElementById('auth-wrapper');
+        const appWrapper = document.getElementById('app-wrapper');
+        const loginFormContainer = document.getElementById('login-form-container');
+        const registerFormContainer = document.getElementById('register-form-container');
+        
+        let currentTaskId = null;
+        let currentTaskPrice = 0;
+
+        // --- DATA LISTENERS ---
+        function setupDataListeners() {
+            if (!currentUser) return;
+            // Listen for user-specific data
+            database.ref('users/' + currentUser).on('value', (snapshot) => {
+                const userData = snapshot.val();
+                if (userData) {
+                    balanceAmountEl.textContent = `${(userData.currentBalance || 0).toFixed(2)}$`;
+                }
+            });
+
+            // Listen for global data
+            database.ref('global/notices').on('value', (snapshot) => {
+                renderNotices(snapshot.val() || {});
+            });
+            database.ref('global/availableTasks').on('value', (snapshot) => {
+                allAvailableTasks = snapshot.val() || {};
+                renderAvailableTasks();
+            });
+            database.ref('global/submittedTasks').on('value', (snapshot) => {
+                allSubmissions = snapshot.val() || {};
+                renderAvailableTasks(); // Re-render tasks to filter out submitted ones
+                renderTaskHistory();
+            });
+            database.ref('global/withdrawals').on('value', (snapshot) => {
+                renderWithdrawHistory(snapshot.val() || {});
+            });
+            database.ref('users').on('value', (snapshot) => {
+                allUsers = snapshot.val() || {};
+                renderLeaderboard();
+            });
+        }
+
+
+        // --- RENDER FUNCTIONS ---
+        function renderNotices(noticesObj) {
+            noticeBoard.innerHTML = '';
+            const notices = Object.values(noticesObj);
+            if(notices.length === 0){
+                noticeBoard.innerHTML = '<div class="notice-item"><p>কোনো নতুন নোটিশ নেই।</p></div>';
+            } else {
+                notices.reverse().forEach(notice => {
+                    const noticeEl = document.createElement('div');
+                    noticeEl.className = 'notice-item';
+                    noticeEl.innerHTML = `<p>${notice.text}</p>`;
+                    noticeBoard.appendChild(noticeEl);
+                });
+            }
+        }
+
+        function renderAvailableTasks() {
+            taskList.innerHTML = '';
+            const userSubmissions = Object.values(allSubmissions).filter(t => t.username === currentUser);
+            const allSubmittedTaskIds = userSubmissions.map(t => t.taskId);
+            const tasksToShow = Object.values(allAvailableTasks).filter(t => !allSubmittedTaskIds.includes(t.id));
+            
+            if (tasksToShow.length > 0) {
+                tasksToShow.forEach(task => {
+                    const taskEl = document.createElement('div');
+                    taskEl.className = 'task-item';
+                    taskEl.id = task.id;
+                    taskEl.dataset.price = task.price;
+                    taskEl.innerHTML = `
+                        <p><strong>First Name:</strong> ${task.p1}</p>
+                        <p><strong>Last Name:</strong> ${task.p2}</p>
+                        <p><strong>Username:</strong> ${task.p3}</p>
+                        <p><strong>Password:</strong> ${task.p4}</p>
+                        <p class="task-price">মূল্য: ${task.price.toFixed(2)}$</p>
+                        <button class="complete-task-btn">এই কাজটি করুন</button>`;
+                    taskList.appendChild(taskEl);
+                });
+            }
+            noTaskMessage.style.display = tasksToShow.length === 0 ? 'block' : 'none';
+        }
+
+        function renderTaskHistory() {
+            taskHistoryList.innerHTML = '';
+            const userTasks = Object.values(allSubmissions).filter(t => t.username === currentUser);
+             if (userTasks.length === 0) {
+                taskHistoryList.innerHTML = '<li>এখনও কোনো কাজ জমা দেওয়া হয়নি।</li>'; return;
+            }
+            userTasks.reverse().forEach(task => {
+                let statusText = '';
+                switch (task.status) {
+                    case 'pending': statusText = '<strong style="color: #ff9800;">বিবেচনাধীন</strong>'; break;
+                    case 'approved': statusText = '<strong style="color: var(--success-color);">অনুমোদিত</strong>'; break;
+                    case 'rejected': statusText = '<strong style="color: var(--danger-color);">প্রত্যাখ্যাত</strong>'; break;
+                }
+                const originalTask = allAvailableTasks[task.taskId] || {p3: 'Unknown Task', price: task.price};
+                const listItem = document.createElement('li');
+                listItem.innerHTML = `<strong>Username: ${originalTask.p3}</strong> (মূল্য: ${originalTask.price.toFixed(2)}$) - ${statusText}<br><small>জমা দিয়েছেন: ${task.submissionText}</small>`;
+                taskHistoryList.appendChild(listItem);
+            });
+        }
+        
+        function renderWithdrawHistory(withdrawalsObj) {
+            withdrawHistoryList.innerHTML = '';
+            const userWithdrawals = Object.values(withdrawalsObj).filter(w => w.username === currentUser);
+            if (userWithdrawals.length === 0) {
+                withdrawHistoryList.innerHTML = '<li>এখনও কোনো লেনদেন হয়নি।</li>'; return;
+            }
+            userWithdrawals.reverse().forEach(w => {
+                 let statusText = '';
+                switch (w.status) {
+                    case 'pending': statusText = '<strong style="color: #ff9800;">(Pending)</strong>'; break;
+                    case 'approved': statusText = '<strong style="color: var(--success-color);">(Approved)</strong>'; break;
+                    case 'rejected': statusText = '<strong style="color: var(--danger-color);">(Rejected)</strong>'; break;
+                }
+                const listItem = document.createElement('li');
+                listItem.innerHTML = `<strong>${w.amount.toFixed(2)}$</strong> - Payeer: ${w.number} ${statusText}`;
+                withdrawHistoryList.appendChild(listItem);
+            });
+        }
+
+        function renderLeaderboard() {
+            leaderboardList.innerHTML = '';
+            const usersArray = Object.keys(allUsers).map(username => {
+                return { name: username, balance: allUsers[username].currentBalance || 0 };
+            });
+
+            usersArray.sort((a, b) => b.balance - a.balance);
+            const topUsers = usersArray.slice(0, 5);
+
+            if (topUsers.length === 0) {
+                leaderboardList.innerHTML = '<li>কোনো ব্যবহারকারী পাওয়া যায়নি।</li>'; return;
+            }
+            topUsers.forEach((user, index) => {
+                const listItem = document.createElement('li');
+                listItem.className = 'leaderboard-item';
+                listItem.innerHTML = `
+                    <div><span class="rank">#${index + 1}</span> <span class="name">${user.name}</span></div>
+                    <span class="balance">${user.balance.toFixed(2)}$</span>`;
+                leaderboardList.appendChild(listItem);
+            });
+        }
+
+        // --- UTILITY & NAVIGATION ---
+        function showToast(message, isError = false) {
+            toast.textContent = message;
+            toast.style.backgroundColor = isError ? 'var(--danger-color)' : 'var(--success-color)';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+        
+        function showUserPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.querySelector('#nav-' + pageId.replace('-page', ''))?.classList.add('active');
+        }
+        
+        // --- EVENT LISTENERS ---
+        function openModal(taskId, price) {
+            currentTaskId = taskId;
+            currentTaskPrice = parseFloat(price);
+            modalTaskPrice.textContent = `${price}$`;
+            modal.style.display = 'block';
+        }
+        function closeModal() {
+            modal.style.display = 'none';
+            submissionForm.reset();
+        }
+        document.querySelector('.close-modal-btn').addEventListener('click', closeModal);
+
+        taskList.addEventListener('click', e => {
+            if (e.target.classList.contains('complete-task-btn')) {
+                const taskItem = e.target.closest('.task-item');
+                openModal(taskItem.id, taskItem.dataset.price);
+            }
+        });
+
+        submissionForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const submissionId = `sub_${Date.now()}`;
+            const newSubmission = {
+                id: submissionId,
+                taskId: currentTaskId,
+                username: currentUser,
+                price: currentTaskPrice,
+                submissionText: completedTaskText.value,
+                status: 'pending'
+            };
+            database.ref(`global/submittedTasks/${submissionId}`).set(newSubmission).then(() => {
+                closeModal();
+                showToast('কাজটি পর্যালোচনার জন্য জমা দেওয়া হয়েছে।');
+            });
+        });
+        
+        document.getElementById('withdraw-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('amount').value);
+            const number = document.getElementById('payment-method').value;
+            const currentBalance = parseFloat(balanceAmountEl.textContent);
+            
+            if (amount && number) {
+                if (amount > currentBalance) {
+                    showToast('আপনার অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই।', true); return;
+                }
+                document.getElementById('confirm-amount').textContent = amount.toFixed(2);
+                document.getElementById('confirm-number').textContent = number;
+                showUserPage('confirmation-page');
+            } else { showToast('অনুগ্রহ করে সঠিক তথ্য দিন।', true); }
+        });
+        
+        document.getElementById('confirm-button').addEventListener('click', function() {
+            const amount = parseFloat(document.getElementById('confirm-amount').textContent);
+            const number = document.getElementById('confirm-number').textContent;
+            const withdrawId = `wd_${Date.now()}`;
+            const newWithdrawal = {
+                id: withdrawId, username: currentUser, amount: amount, number: number, status: 'pending'
+            };
+
+            const userBalanceRef = database.ref(`users/${currentUser}/currentBalance`);
+            userBalanceRef.transaction(currentBalance => {
+                if (currentBalance >= amount) {
+                    return currentBalance - amount;
+                }
+                return; // Abort transaction
+            }).then(result => {
+                if (result.committed) {
+                    database.ref(`global/withdrawals/${withdrawId}`).set(newWithdrawal);
+                    showUserPage('withdraw-history-page');
+                    document.getElementById('withdraw-form').reset();
+                    showToast(`আপনার ${amount.toFixed(2)}$ ডলার পাঠানোর অনুরোধ গ্রহণ করা হয়েছে।`);
+                } else {
+                    showToast('লেনদেন ব্যর্থ হয়েছে, পর্যাপ্ত ব্যালেন্স নেই।', true);
+                }
+            });
+        });
+        document.getElementById('cancel-button').addEventListener('click', () => showUserPage('withdraw-page'));
+
+        // --- AUTHENTICATION LOGIC ---
+        document.getElementById('show-register').addEventListener('click', () => {
+            loginFormContainer.style.display = 'none';
+            registerFormContainer.style.display = 'block';
+        });
+        document.getElementById('show-login').addEventListener('click', () => {
+            registerFormContainer.style.display = 'none';
+            loginFormContainer.style.display = 'block';
+        });
+
+        document.getElementById('register-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const username = document.getElementById('register-username').value.trim();
+            const password = document.getElementById('register-password').value;
+            if(!username || !password) {
+                showToast('ইউজারনেম ও পাসওয়ার্ড দিন', true); return;
+            }
+
+            database.ref('users/' + username).once('value', snapshot => {
+                if (snapshot.exists()) {
+                    showToast('এই ইউজারনেম ইতিমধ্যে ব্যবহৃত হয়েছে।', true);
+                } else {
+                    // In a real app, hash the password! Storing plain text is not secure.
+                    database.ref('users/' + username).set({
+                        password: password,
+                        currentBalance: 0.00,
+                    }).then(() => {
+                        showToast('রেজিস্ট্রেশন সফল হয়েছে! এখন লগইন করুন।');
+                        registerFormContainer.style.display = 'none';
+                        loginFormContainer.style.display = 'block';
+                        e.target.reset();
+                    });
+                }
+            });
+        });
+
+        document.getElementById('login-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+
+            database.ref('users/' + username).once('value', snapshot => {
+                if (snapshot.exists()) {
+                    const userData = snapshot.val();
+                    if (userData.password === password) {
+                        currentUser = username;
+                        localStorage.setItem('workAppUser', username); // Save session
+                        showToast('লগইন সফল হয়েছে!');
+                        authWrapper.style.display = 'none';
+                        appWrapper.style.display = 'block';
+                        setupDataListeners();
+                        showUserPage('home-page');
+                    } else {
+                        showToast('ভুল পাসওয়ার্ড।', true);
+                    }
+                } else {
+                    showToast('এই নামের কোনো ব্যবহারকারী নেই।', true);
+                }
+            });
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            currentUser = null;
+            localStorage.removeItem('workAppUser');
+            // Turn off listeners to prevent errors
+            database.ref().off();
+            appWrapper.style.display = 'none';
+            authWrapper.style.display = 'block';
+            showToast('আপনি সফলভাবে লগআউট করেছেন।');
+        });
+
+        // --- NAVIGATION & MODAL ---
+        document.querySelectorAll('.nav-item').forEach(nav => {
+            nav.addEventListener('click', (e) => {
+                const pageId = e.currentTarget.id.replace('nav-', '') + '-page';
+                showUserPage(pageId);
+            });
+        });
+
+        const profileIcon = document.getElementById('profile-icon');
+        const profileDropdown = document.getElementById('profile-dropdown');
+        profileIcon.addEventListener('click', (e) => { e.stopPropagation(); profileDropdown.classList.toggle('show'); });
+        window.addEventListener('click', () => { if (profileDropdown.classList.contains('show')) profileDropdown.classList.remove('show'); });
+        
+        // --- INITIALIZATION ---
+        function initialize() {
+            const savedUser = localStorage.getItem('workAppUser');
+            if (savedUser) {
+                currentUser = savedUser;
+                authWrapper.style.display = 'none';
+                appWrapper.style.display = 'block';
+                setupDataListeners();
+            } else {
+                appWrapper.style.display = 'none';
+                authWrapper.style.display = 'block';
+            }
+        }
+        
+        initialize();
+    });
+    </script>
+</body>
+</html>
